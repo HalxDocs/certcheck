@@ -108,6 +108,14 @@ func (c *checker) check(host, port, addr string) result {
 		return r
 	}
 
+	return c.evaluate(r, certs, host)
+}
+
+// evaluate fills in dates, status and optional trust checks for a certificate
+// chain. The first certificate is the leaf. When -verify is set, verifyHost
+// is the name to check the leaf against; an empty verifyHost skips the
+// hostname check.
+func (c *checker) evaluate(r result, certs []*x509.Certificate, verifyHost string) result {
 	now := c.nowTime()
 	worst := 0
 	notYetValid := false
@@ -147,8 +155,8 @@ func (c *checker) check(host, port, addr string) result {
 		r.Status = statusOK
 	}
 
-	if c.verify {
-		if err := c.verifyLeaf(certs, host, now); err != nil {
+	if c.verify && verifyHost != "" {
+		if err := c.verifyLeaf(certs, verifyHost, now); err != nil {
 			r.Status = statusInvalid
 			r.ErrorKind = string(kindVerify)
 			r.Error = err.Error()

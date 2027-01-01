@@ -36,6 +36,7 @@ func main() {
 	workers := flag.Int("workers", 8, "number of hosts to check at the same time")
 	verify := flag.Bool("verify", false, "also check that the certificate is trusted and matches the host")
 	file := flag.String("file", "", "read hosts from this file, one per line")
+	certFile := flag.String("cert", "", "check certificates in this PEM file, without a network connection")
 	asJSON := flag.Bool("json", false, "print results as JSON")
 	webhook := flag.String("webhook", "", "POST an alert to this URL when a host is WARN, EXPIRED, NOT_YET_VALID, WEAK or INVALID")
 	showVersion := flag.Bool("version", false, "print version and exit")
@@ -47,25 +48,41 @@ func main() {
 		return
 	}
 
-	targets := flag.Args()
-	if *file != "" {
-		fromFile, err := readFile(*file)
+	var c *checker
+	var results []result
+	if *certFile != "" {
+		if *file != "" {
+			fmt.Fprintln(os.Stderr, "certcheck: -cert cannot be used with -file")
+			os.Exit(2)
+		}
+		c = newChecker(*timeout, *warnDays, *verify)
+		var err error
+		results, err = checkFile(c, *certFile, flag.Args())
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "certcheck:", err)
 			os.Exit(2)
 		}
-		targets = append(targets, fromFile...)
-	}
-	if len(targets) == 0 {
-		targets = readStdin()
-	}
-	if len(targets) == 0 {
-		usage()
-		os.Exit(2)
-	}
+	} else {
+		targets := flag.Args()
+		if *file != "" {
+			fromFile, err := readFile(*file)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "certcheck:", err)
+				os.Exit(2)
+			}
+			targets = append(targets, fromFile...)
+		}
+		if len(targets) == 0 {
+			targets = readStdin()
+		}
+		if len(targets) == 0 {
+			usage()
+			os.Exit(2)
+		}
 
-	c := newChecker(*timeout, *warnDays, *verify)
-	results := checkAll(targets, c, *defaultPort, *workers)
+		c = newChecker(*timeout, *warnDays, *verify)
+		results = checkAll(targets, c, *defaultPort, *workers)
+	}
 
 	if *asJSON {
 		enc := json.NewEncoder(os.Stdout)
@@ -103,6 +120,8 @@ Examples:
   certcheck -days 14 example.com:8443 github.com
   certcheck -verify example.com
   certcheck -file hosts.txt
+  certcheck -cert server.pem
+  certcheck -cert server.pem -verify example.com
   certcheck -file hosts.txt -webhook https://hooks.example.com/certcheck
   printf 'example.com\ngithub.com\n' | certcheck -json
   certcheck -days 0 expired.example

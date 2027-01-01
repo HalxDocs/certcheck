@@ -44,6 +44,12 @@ certcheck -file hosts.txt
 # read hosts from stdin and print JSON
 cat hosts.txt | certcheck -json
 
+# check a certificate file on disk, without a network connection
+certcheck -cert /etc/letsencrypt/live/example.com/fullchain.pem
+
+# check a certificate file and verify it for a host
+certcheck -cert renewed.pem -verify example.com
+
 # send an alert to a webhook when a host needs attention
 certcheck -file hosts.txt -webhook https://hooks.example.com/certcheck
 
@@ -63,6 +69,18 @@ example.com
 github.com:443
 example.com:8443
 ```
+
+## Local certificate files
+
+With `-cert path`, certcheck reads a PEM file and does not open any network connection.
+The first certificate in the file is the leaf. The other certificates are the chain.
+This is useful to check a renewed certificate before you deploy it.
+
+The result uses the leaf host name (its first DNS name, or its subject common name) as `HOST`.
+If you give host names as arguments, certcheck checks the file for each of them instead, and `-verify` checks each name against the leaf.
+
+A missing file, an unreadable file, or a file with no certificate prints an error and exits with code 2.
+`-cert` cannot be used together with `-file`.
 
 ## Output
 
@@ -112,6 +130,7 @@ With `-json`, each result has these fields:
 | `-workers`  | `8`     | Number of hosts checked at the same time.                  |
 | `-verify`   | `false` | Also check that the chain is trusted and matches the host. |
 | `-file`     | (none)  | Read hosts from this file, one per line.                   |
+| `-cert`     | (none)  | Check a PEM certificate file on disk, without a network connection. |
 | `-json`     | `false` | Print results as JSON.                                     |
 | `-webhook`  | (none)  | POST a JSON alert to this URL when a host is `WARN`, `EXPIRED`, `NOT_YET_VALID`, `WEAK` or `INVALID`. |
 | `-version`  | `false` | Print the version and exit.                                |
