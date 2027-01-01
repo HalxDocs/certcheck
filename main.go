@@ -12,6 +12,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"strconv"
@@ -34,6 +35,7 @@ func main() {
 	timeout := flag.Duration("timeout", 10*time.Second, "dial timeout per host")
 	workers := flag.Int("workers", 8, "number of hosts to check at the same time")
 	verify := flag.Bool("verify", false, "also check that the certificate is trusted and matches the host")
+	file := flag.String("file", "", "read hosts from this file, one per line")
 	asJSON := flag.Bool("json", false, "print results as JSON")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Usage = usage
@@ -45,6 +47,14 @@ func main() {
 	}
 
 	targets := flag.Args()
+	if *file != "" {
+		fromFile, err := readFile(*file)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "certcheck:", err)
+			os.Exit(2)
+		}
+		targets = append(targets, fromFile...)
+	}
 	if len(targets) == 0 {
 		targets = readStdin()
 	}
@@ -84,6 +94,7 @@ Examples:
   certcheck example.com
   certcheck -days 14 example.com:8443 github.com
   certcheck -verify example.com
+  certcheck -file hosts.txt
   printf 'example.com\ngithub.com\n' | certcheck -json
   certcheck -days 0 expired.example
 
@@ -97,8 +108,28 @@ func readStdin() []string {
 	if err != nil || fi.Mode()&os.ModeCharDevice != 0 {
 		return nil
 	}
+	targets, _ := parseHosts(os.Stdin)
+	return targets
+}
+
+func readFile(path string) ([]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	targets, err := parseHosts(f)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", path, err)
+	}
+	return targets, nil
+}
+
+// parseHosts reads one host per line. Blank lines and lines that start with
+// # are ignored.
+func parseHosts(r io.Reader) ([]string, error) {
 	var targets []string
-	sc := bufio.NewScanner(os.Stdin)
+	sc := bufio.NewScanner(r)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -106,7 +137,7 @@ func readStdin() []string {
 		}
 		targets = append(targets, line)
 	}
-	return targets
+	return targets, sc.Err()
 }
 
 func checkAll(targets []string, c *checker, defaultPort string, workers int) []result {

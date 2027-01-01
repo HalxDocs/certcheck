@@ -38,7 +38,10 @@ certcheck -days 14 example.com github.com example.com:8443
 # also check trust and hostname
 certcheck -verify example.com
 
-# read hosts from a file or stdin, print JSON
+# read hosts from a file
+certcheck -file hosts.txt
+
+# read hosts from stdin and print JSON
 cat hosts.txt | certcheck -json
 
 # do not warn about valid certificates, only warn about expired ones
@@ -46,7 +49,17 @@ certcheck -days 0 example.com
 ```
 
 Input can be `example.com`, `example.com:8443`, `https://example.com/path`, or a bare IPv6 address such as `::1`.
-Blank lines and lines that start with `#` are ignored when read from stdin or a pipe.
+Blank lines and lines that start with `#` are ignored in `-file` and in stdin.
+With `-file`, certcheck also checks any hosts given as arguments.
+
+Example `hosts.txt`:
+
+```text
+# production
+example.com
+github.com:443
+example.com:8443
+```
 
 ## Output
 
@@ -92,6 +105,7 @@ With `-json`, each result has these fields:
 | `-timeout`  | `10s`   | Dial timeout per host.                                     |
 | `-workers`  | `8`     | Number of hosts checked at the same time.                  |
 | `-verify`   | `false` | Also check that the chain is trusted and matches the host. |
+| `-file`     | (none)  | Read hosts from this file, one per line.                   |
 | `-json`     | `false` | Print results as JSON.                                     |
 | `-version`  | `false` | Print the version and exit.                                |
 

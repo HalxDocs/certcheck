@@ -1,6 +1,10 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -39,6 +43,41 @@ func TestNormalize(t *testing.T) {
 			t.Errorf("normalize(%q) = %q, %q, %q; want %q, %q, %q",
 				c.in, host, port, addr, c.host, c.port, c.addr)
 		}
+	}
+}
+
+func TestParseHosts(t *testing.T) {
+	in := "# comment\nexample.com\n\n  github.com:8443  \n# another\n\t\nexample.com:443\n"
+	got, err := parseHosts(strings.NewReader(in))
+	if err != nil {
+		t.Fatalf("parseHosts error: %v", err)
+	}
+	want := []string{"example.com", "github.com:8443", "example.com:443"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("parseHosts = %q; want %q", got, want)
+	}
+}
+
+func TestReadFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "hosts.txt")
+	if err := os.WriteFile(path, []byte("example.com\n# skip\ngithub.com:443\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readFile(path)
+	if err != nil {
+		t.Fatalf("readFile error: %v", err)
+	}
+	want := []string{"example.com", "github.com:443"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("readFile = %q; want %q", got, want)
+	}
+}
+
+func TestReadFileMissing(t *testing.T) {
+	_, err := readFile(filepath.Join(t.TempDir(), "missing.txt"))
+	if err == nil {
+		t.Error("readFile on a missing file; want error")
 	}
 }
 
