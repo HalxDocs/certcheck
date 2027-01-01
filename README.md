@@ -75,6 +75,7 @@ Status values:
 | `OK`      | More than `-days` days are left.                                  |
 | `WARN`    | `-days` days or fewer are left.                                   |
 | `EXPIRED` | A certificate in the chain is expired.                            |
+| `NOT_YET_VALID` | A certificate in the chain is not valid yet (its start date is in the future). |
 | `INVALID` | `-verify` is set, and the certificate is not trusted or does not match the host. |
 | `ERROR`   | The host could not be reached or gave no certificate.             |
 
@@ -112,7 +113,7 @@ With `-json`, each result has these fields:
 ## Exit codes
 
 - `0`: every certificate is `OK`.
-- `1`: at least one certificate is `WARN`, `EXPIRED`, `INVALID`, or `ERROR`.
+- `1`: at least one certificate is `WARN`, `EXPIRED`, `NOT_YET_VALID`, `INVALID`, or `ERROR`.
 - `2`: usage or output error.
 
 ## Notes

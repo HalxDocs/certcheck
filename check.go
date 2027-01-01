@@ -19,6 +19,7 @@ const (
 	statusOK      = "OK"
 	statusWarn    = "WARN"
 	statusExpired = "EXPIRED"
+	statusNotYet  = "NOT_YET_VALID"
 	statusInvalid = "INVALID"
 	statusError   = "ERROR"
 )
@@ -107,7 +108,11 @@ func (c *checker) check(host, port, addr string) result {
 
 	now := c.nowTime()
 	worst := 0
+	notYetValid := false
 	for i, cert := range certs {
+		if cert.NotBefore.After(now) {
+			notYetValid = true
+		}
 		days := daysLeft(cert.NotAfter, now)
 		r.Chain = append(r.Chain, certInfo{
 			Subject:   cert.Subject.String(),
@@ -126,6 +131,9 @@ func (c *checker) check(host, port, addr string) result {
 	switch {
 	case worst <= 0:
 		r.Status = statusExpired
+		return r
+	case notYetValid:
+		r.Status = statusNotYet
 		return r
 	case worst <= c.warnDays:
 		r.Status = statusWarn

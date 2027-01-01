@@ -2,8 +2,8 @@
 //
 // It connects to each host, reads the certificate chain, and reports how many
 // days are left on the certificate that expires first. Exit code is 1 if any
-// certificate is expired, is below the -days limit, is not valid, or could not
-// be checked.
+// certificate is expired, is not valid yet, is below the -days limit, is not
+// valid, or could not be checked.
 package main
 
 import (

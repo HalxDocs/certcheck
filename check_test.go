@@ -62,11 +62,16 @@ func newCA(t *testing.T, notAfter time.Time) (*x509.Certificate, *ecdsa.PrivateK
 
 func newLeaf(t *testing.T, notAfter time.Time, parent *x509.Certificate, parentKey *ecdsa.PrivateKey) (*x509.Certificate, *ecdsa.PrivateKey) {
 	t.Helper()
+	return newLeafFrom(t, time.Now().Add(-time.Hour), notAfter, parent, parentKey)
+}
+
+func newLeafFrom(t *testing.T, notBefore, notAfter time.Time, parent *x509.Certificate, parentKey *ecdsa.PrivateKey) (*x509.Certificate, *ecdsa.PrivateKey) {
+	t.Helper()
 	key := newKey(t)
 	tmpl := &x509.Certificate{
 		SerialNumber: nextSerial(),
 		Subject:      pkix.Name{CommonName: "localhost"},
-		NotBefore:    time.Now().Add(-time.Hour),
+		NotBefore:    notBefore,
 		NotAfter:     notAfter,
 		KeyUsage:     x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
@@ -149,6 +154,24 @@ func TestCheckStatuses(t *testing.T) {
 				t.Fatalf("chain = %+v, want one leaf", r.Chain)
 			}
 		})
+	}
+}
+
+func TestCheckNotYetValid(t *testing.T) {
+	now := time.Now()
+	leaf, key := newLeafFrom(t, now.Add(48*time.Hour), now.Add(90*24*time.Hour), nil, nil)
+	host, port, addr := startServerWithKey(t, key, leaf)
+	c := newChecker(2*time.Second, 30, false)
+
+	r := c.check(host, port, addr)
+	if r.Status != statusNotYet {
+		t.Fatalf("status = %q, want %q (error: %q)", r.Status, statusNotYet, r.Error)
+	}
+	if r.DaysLeft == nil {
+		t.Fatal("days_left should still be set")
+	}
+	if len(r.Chain) != 1 || r.Chain[0].NotBefore == "" {
+		t.Fatalf("chain = %+v, want not_before of the leaf", r.Chain)
 	}
 }
 
