@@ -4,7 +4,11 @@ A small command-line tool that checks when TLS certificates expire.
 
 It is one Go binary with no dependencies. Use it by hand, in cron, or in CI to know before a certificate runs out.
 
+For each host, certcheck reads the full chain the server sends. The result uses the certificate that expires first, which can be an intermediate certificate.
+
 ## Install
+
+Prebuilt binaries for Linux, macOS and Windows, with checksums, are attached to each GitHub release.
 
 ```sh
 go install github.com/HalxDocs/certcheck@latest
@@ -31,6 +35,9 @@ certcheck example.com
 # check several hosts and warn below 14 days
 certcheck -days 14 example.com github.com example.com:8443
 
+# also check trust and hostname
+certcheck -verify example.com
+
 # read hosts from a file or stdin, print JSON
 cat hosts.txt | certcheck -json
 
@@ -50,34 +57,54 @@ example.com:443  61    2027-03-03T23:59:59Z      OK
 
 Status values:
 
-| Status  | Meaning                                                   |
-| ------- | --------------------------------------------------------- |
-| `OK`    | More than `-days` days are left.                          |
-| `WARN`  | `-days` days or fewer are left.                           |
-| `EXPIRED` | The certificate is expired.                             |
-| `ERROR` | The host could not be reached or gave no certificate.     |
+| Status    | Meaning                                                           |
+| --------- | ----------------------------------------------------------------- |
+| `OK`      | More than `-days` days are left.                                  |
+| `WARN`    | `-days` days or fewer are left.                                   |
+| `EXPIRED` | A certificate in the chain is expired.                            |
+| `INVALID` | `-verify` is set, and the certificate is not trusted or does not match the host. |
+| `ERROR`   | The host could not be reached or gave no certificate.             |
+
+The `ERROR` line also includes the reason, for example `no such host`.
+
+## JSON output
+
+With `-json`, each result has these fields:
+
+| Field        | Meaning                                                        |
+| ------------ | -------------------------------------------------------------- |
+| `host`, `port` | The target that was checked.                                 |
+| `days_left`  | Days left on the certificate that expires first.               |
+| `not_after`  | Expiry time of that certificate, in UTC.                       |
+| `status`     | One of the status values above.                                |
+| `error_kind` | Short error class: `input`, `dns`, `timeout`, `refused`, `tls`, `verify`, `other`. |
+| `error`      | Error text, when there is one.                                 |
+| `chain`      | Every certificate the server sent: subject, dates, days left, and a leaf mark. |
+
+`error_kind` lets a script tell a typo (`dns`) from a firewall (`timeout`) or a server problem (`tls`).
 
 ## Flags
 
-| Flag        | Default | Meaning                                         |
-| ----------- | ------- | ----------------------------------------------- |
-| `-port`     | `443`   | Port to use when the host has none.             |
-| `-days`     | `30`    | Warn when a certificate has this many days or fewer. |
-| `-timeout`  | `10s`   | Dial timeout per host.                          |
-| `-workers`  | `8`     | Number of hosts checked at the same time.       |
-| `-json`     | `false` | Print results as JSON.                          |
-| `-version`  | `false` | Print the version and exit.                     |
+| Flag        | Default | Meaning                                                    |
+| ----------- | ------- | ---------------------------------------------------------- |
+| `-port`     | `443`   | Port to use when the host has none.                        |
+| `-days`     | `30`    | Warn when a certificate has this many days or fewer.       |
+| `-timeout`  | `10s`   | Dial timeout per host.                                     |
+| `-workers`  | `8`     | Number of hosts checked at the same time.                  |
+| `-verify`   | `false` | Also check that the chain is trusted and matches the host. |
+| `-json`     | `false` | Print results as JSON.                                     |
+| `-version`  | `false` | Print the version and exit.                                |
 
 ## Exit codes
 
 - `0`: every certificate is `OK`.
-- `1`: at least one certificate is `WARN`, `EXPIRED`, or `ERROR`.
+- `1`: at least one certificate is `WARN`, `EXPIRED`, `INVALID`, or `ERROR`.
 - `2`: usage or output error.
 
 ## Notes
 
-`certcheck` checks only the expiry date. It does not check whether the certificate is trusted or matches the hostname.
-Do not use its output as proof that a host is safe to talk to.
+Without `-verify`, certcheck checks only expiry dates. It does not check whether the certificate is trusted or matches the hostname.
+Use `-verify` when the result must mean "this host is safe to talk to".
 
 ## License
 
