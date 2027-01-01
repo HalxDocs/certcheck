@@ -79,6 +79,10 @@ This is useful to check a renewed certificate before you deploy it.
 The result uses the leaf host name (its first DNS name, or its subject common name) as `HOST`.
 If you give host names as arguments, certcheck checks the file for each of them instead, and `-verify` checks each name against the leaf.
 
+With `-verify`, certcheck checks the trust chain in the file against the system roots (the trust store of the machine), the same as for a network host.
+It also checks that the host name matches the leaf.
+A file that only has the leaf, without the intermediate certificates, may fail this check with `unknown authority`.
+
 A missing file, an unreadable file, or a file with no certificate prints an error and exits with code 2.
 `-cert` cannot be used together with `-file`.
 

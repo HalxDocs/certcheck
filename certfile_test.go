@@ -115,6 +115,64 @@ func TestCheckFileVerifyWithHost(t *testing.T) {
 	}
 }
 
+func TestCheckFileRealChainVerify(t *testing.T) {
+	now := time.Now()
+	root, rootKey := newCA(t, now.Add(1000*24*time.Hour))
+	inter, interKey := newIntermediate(t, now.Add(500*24*time.Hour), root, rootKey)
+	leaf, _ := newLeaf(t, now.Add(90*24*time.Hour+time.Hour), inter, interKey)
+	// Like a real fullchain.pem: leaf first, then the intermediate, no root.
+	path := writePEM(t, leaf, inter)
+
+	pool := x509.NewCertPool()
+	pool.AddCert(root)
+	c := newChecker(2*time.Second, 30, true)
+	c.roots = pool
+
+	good, err := checkFile(c, path, []string{"localhost"})
+	if err != nil {
+		t.Fatalf("checkFile error: %v", err)
+	}
+	if len(good) != 1 || good[0].Status != statusOK {
+		t.Fatalf("matching host: results = %+v; want one OK result", good)
+	}
+
+	bad, err := checkFile(c, path, []string{"wrong.example"})
+	if err != nil {
+		t.Fatalf("checkFile error: %v", err)
+	}
+	if len(bad) != 1 || bad[0].Status != statusInvalid {
+		t.Fatalf("wrong host: results = %+v; want one INVALID result", bad)
+	}
+	if bad[0].ErrorKind != string(kindVerify) {
+		t.Errorf("error_kind = %q; want %q", bad[0].ErrorKind, kindVerify)
+	}
+	if !strings.Contains(bad[0].Error, "wrong.example") {
+		t.Errorf("error = %q; want host name mismatch", bad[0].Error)
+	}
+}
+
+func TestCheckFileVerifyUsesSystemRoots(t *testing.T) {
+	now := time.Now()
+	root, rootKey := newCA(t, now.Add(1000*24*time.Hour))
+	inter, interKey := newIntermediate(t, now.Add(500*24*time.Hour), root, rootKey)
+	leaf, _ := newLeaf(t, now.Add(90*24*time.Hour+time.Hour), inter, interKey)
+	path := writePEM(t, leaf, inter)
+
+	// roots is nil, so certcheck uses the system roots. The test CA is not
+	// trusted there, so the chain must be rejected.
+	c := newChecker(2*time.Second, 30, true)
+	results, err := checkFile(c, path, []string{"localhost"})
+	if err != nil {
+		t.Fatalf("checkFile error: %v", err)
+	}
+	if results[0].Status != statusInvalid {
+		t.Fatalf("status = %q; want %q", results[0].Status, statusInvalid)
+	}
+	if !strings.Contains(results[0].Error, "certificate signed by unknown authority") {
+		t.Errorf("error = %q; want unknown authority", results[0].Error)
+	}
+}
+
 func TestCheckFileBadInput(t *testing.T) {
 	dir := t.TempDir()
 	garbage := filepath.Join(dir, "garbage.pem")
