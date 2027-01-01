@@ -12,7 +12,20 @@ For each host, certcheck reads the full chain the server sends. The result uses 
 
 ## Install
 
-Prebuilt binaries for Linux, macOS and Windows, with checksums, are attached to each GitHub release.
+You do not need Go to use certcheck. Download a prebuilt binary for Linux, macOS or Windows from the [latest release](https://github.com/HalxDocs/certcheck/releases/latest).
+Each release has binaries for amd64 and arm64, plus `checksums.txt`.
+
+For example, on Linux amd64:
+
+```sh
+curl -LO https://github.com/HalxDocs/certcheck/releases/latest/download/certcheck-linux-amd64
+curl -LO https://github.com/HalxDocs/certcheck/releases/latest/download/checksums.txt
+sha256sum -c checksums.txt --ignore-missing
+chmod +x certcheck-linux-amd64
+./certcheck-linux-amd64 example.com
+```
+
+If you have Go 1.21 or newer, you can also install it with:
 
 ```sh
 go install github.com/HalxDocs/certcheck@latest
