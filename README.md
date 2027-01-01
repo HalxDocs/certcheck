@@ -185,6 +185,46 @@ If the request fails or the URL does not return a 2xx code, certcheck prints the
 Without `-verify`, certcheck checks only expiry dates. It does not check whether the certificate is trusted or matches the hostname.
 Use `-verify` when the result must mean "this host is safe to talk to".
 
+## Run on a schedule
+
+### cron
+
+This checks the hosts in `hosts.txt` every day at 06:00 and sends a webhook alert when a host needs attention.
+Set the real URL in the file, or read it from your secret store.
+
+```cron
+0 6 * * * /usr/local/bin/certcheck -file /etc/certcheck/hosts.txt -webhook "$CERTCHECK_WEBHOOK" >/var/log/certcheck.log 2>&1
+```
+
+### GitHub Actions
+
+This workflow runs every day at 06:00 UTC and on manual start.
+Add your webhook URL as a repository secret named `CERTCHECK_WEBHOOK`.
+
+```yaml
+name: Certcheck
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: go install github.com/HalxDocs/certcheck@latest
+      - name: Check certificates
+        env:
+          CERTCHECK_WEBHOOK: ${{ secrets.CERTCHECK_WEBHOOK }}
+        run: |
+          printf 'example.com\ngithub.com\n' > hosts.txt
+          "$(go env GOPATH)/bin/certcheck" -file hosts.txt -webhook "$CERTCHECK_WEBHOOK"
+```
+
 ## Contributing
 
 Feedback, bug reports and pull requests are welcome.
