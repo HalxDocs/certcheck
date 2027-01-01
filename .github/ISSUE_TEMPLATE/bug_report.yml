@@ -1,0 +1,43 @@
+name: Bug report
+description: Report something that does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Do not paste private keys or real customer host names.
+  - type: input
+    id: command
+    attributes:
+      label: What did you run?
+      placeholder: certcheck -days 14 example.com
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to see?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What did you see?
+      description: Paste the full output and the exit code from `echo $?`.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Ubuntu 24.04, macOS 15, Windows 11
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `certcheck -version`.
+      placeholder: certcheck 1.0.0
+    validations:
+      required: true
