@@ -44,6 +44,9 @@ certcheck -file hosts.txt
 # read hosts from stdin and print JSON
 cat hosts.txt | certcheck -json
 
+# send an alert to a webhook when a host needs attention
+certcheck -file hosts.txt -webhook https://hooks.example.com/certcheck
+
 # do not warn about valid certificates, only warn about expired ones
 certcheck -days 0 example.com
 ```
@@ -108,7 +111,25 @@ With `-json`, each result has these fields:
 | `-verify`   | `false` | Also check that the chain is trusted and matches the host. |
 | `-file`     | (none)  | Read hosts from this file, one per line.                   |
 | `-json`     | `false` | Print results as JSON.                                     |
+| `-webhook`  | (none)  | POST a JSON alert to this URL when a host is `WARN`, `EXPIRED`, `NOT_YET_VALID` or `INVALID`. |
 | `-version`  | `false` | Print the version and exit.                                |
+
+## Webhook alerts
+
+With `-webhook URL`, certcheck sends one HTTP POST after the normal output when any host is `WARN`, `EXPIRED`, `NOT_YET_VALID` or `INVALID`.
+It sends nothing when every host is `OK` or `ERROR`.
+
+The request has `Content-Type: application/json` and this body:
+
+```json
+{
+  "text": "certcheck: 1 host(s) need attention\nWARN example.com:443 (12 days left)",
+  "results": [ /* the same objects as -json */ ]
+}
+```
+
+`text` is a short plain message. Many chat and alert services, such as Slack and ntfy, accept this field directly.
+If the request fails or the URL does not return a 2xx code, certcheck prints the error and exits with code 2.
 
 ## Exit codes
 

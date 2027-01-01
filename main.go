@@ -37,6 +37,7 @@ func main() {
 	verify := flag.Bool("verify", false, "also check that the certificate is trusted and matches the host")
 	file := flag.String("file", "", "read hosts from this file, one per line")
 	asJSON := flag.Bool("json", false, "print results as JSON")
+	webhook := flag.String("webhook", "", "POST an alert to this URL when a host is WARN, EXPIRED, NOT_YET_VALID or INVALID")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Usage = usage
 	flag.Parse()
@@ -77,6 +78,13 @@ func main() {
 		printTable(results)
 	}
 
+	if *webhook != "" && needsAlert(results) {
+		if err := sendWebhook(*webhook, results, nil); err != nil {
+			fmt.Fprintln(os.Stderr, "certcheck: webhook:", err)
+			os.Exit(2)
+		}
+	}
+
 	for _, r := range results {
 		if r.Status != statusOK {
 			os.Exit(1)
@@ -95,6 +103,7 @@ Examples:
   certcheck -days 14 example.com:8443 github.com
   certcheck -verify example.com
   certcheck -file hosts.txt
+  certcheck -file hosts.txt -webhook https://hooks.example.com/certcheck
   printf 'example.com\ngithub.com\n' | certcheck -json
   certcheck -days 0 expired.example
 
