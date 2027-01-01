@@ -37,7 +37,7 @@ func main() {
 	verify := flag.Bool("verify", false, "also check that the certificate is trusted and matches the host")
 	file := flag.String("file", "", "read hosts from this file, one per line")
 	asJSON := flag.Bool("json", false, "print results as JSON")
-	webhook := flag.String("webhook", "", "POST an alert to this URL when a host is WARN, EXPIRED, NOT_YET_VALID or INVALID")
+	webhook := flag.String("webhook", "", "POST an alert to this URL when a host is WARN, EXPIRED, NOT_YET_VALID, WEAK or INVALID")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Usage = usage
 	flag.Parse()
@@ -241,6 +241,9 @@ func printTable(results []result) {
 		status := r.Status
 		if r.Error != "" {
 			status += ": " + r.Error
+		}
+		if len(r.Weak) > 0 {
+			status += ": " + strings.Join(r.Weak, "; ")
 		}
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", name, days, expires, status)
 	}

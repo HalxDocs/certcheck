@@ -18,6 +18,7 @@ func TestNeedsAlert(t *testing.T) {
 		{statusWarn, true},
 		{statusExpired, true},
 		{statusNotYet, true},
+		{statusWeak, true},
 		{statusInvalid, true},
 	}
 	for _, tc := range cases {

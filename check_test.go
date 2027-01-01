@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -94,7 +95,7 @@ func newLeafFrom(t *testing.T, notBefore, notAfter time.Time, parent *x509.Certi
 
 // startServerWithKey serves the given chain on a local TLS listener and
 // returns the dial address plus its host and port parts.
-func startServerWithKey(t *testing.T, key *ecdsa.PrivateKey, certs ...*x509.Certificate) (host, port, addr string) {
+func startServerWithKey(t *testing.T, key crypto.Signer, certs ...*x509.Certificate) (host, port, addr string) {
 	t.Helper()
 	chain := tls.Certificate{PrivateKey: key}
 	for _, cert := range certs {

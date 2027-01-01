@@ -79,6 +79,7 @@ Status values:
 | `WARN`    | `-days` days or fewer are left.                                   |
 | `EXPIRED` | A certificate in the chain is expired.                            |
 | `NOT_YET_VALID` | A certificate in the chain is not valid yet (its start date is in the future). |
+| `WEAK`    | A certificate in the chain has a weak key or signature hash.    |
 | `INVALID` | `-verify` is set, and the certificate is not trusted or does not match the host. |
 | `ERROR`   | The host could not be reached or gave no certificate.             |
 
@@ -95,6 +96,7 @@ With `-json`, each result has these fields:
 | `not_after`  | Expiry time of that certificate, in UTC.                       |
 | `status`     | One of the status values above.                                |
 | `error_kind` | Short error class: `input`, `dns`, `timeout`, `refused`, `tls`, `verify`, `other`. |
+| `weak`       | Weak settings found, when there are any, for example `leaf: weak signature hash SHA-1`. |
 | `error`      | Error text, when there is one.                                 |
 | `chain`      | Every certificate the server sent: subject, dates, days left, and a leaf mark. |
 
@@ -111,12 +113,26 @@ With `-json`, each result has these fields:
 | `-verify`   | `false` | Also check that the chain is trusted and matches the host. |
 | `-file`     | (none)  | Read hosts from this file, one per line.                   |
 | `-json`     | `false` | Print results as JSON.                                     |
-| `-webhook`  | (none)  | POST a JSON alert to this URL when a host is `WARN`, `EXPIRED`, `NOT_YET_VALID` or `INVALID`. |
+| `-webhook`  | (none)  | POST a JSON alert to this URL when a host is `WARN`, `EXPIRED`, `NOT_YET_VALID`, `WEAK` or `INVALID`. |
 | `-version`  | `false` | Print the version and exit.                                |
+
+## Weak certificates
+
+certcheck checks every certificate in the chain for weak settings:
+
+- RSA keys under 2048 bits.
+- Weak signature hashes: MD2, MD5 and SHA-1.
+
+When it finds one, the status is `WEAK`. The result lists each finding in the `weak` JSON field, and the table shows it after the status.
+
+```text
+HOST          DAYS  EXPIRES                   STATUS
+example.com   70    2027-03-12T00:00:00Z      WEAK: leaf: RSA key is 1024 bits (less than 2048)
+```
 
 ## Webhook alerts
 
-With `-webhook URL`, certcheck sends one HTTP POST after the normal output when any host is `WARN`, `EXPIRED`, `NOT_YET_VALID` or `INVALID`.
+With `-webhook URL`, certcheck sends one HTTP POST after the normal output when any host is `WARN`, `EXPIRED`, `NOT_YET_VALID`, `WEAK` or `INVALID`.
 It sends nothing when every host is `OK` or `ERROR`.
 
 The request has `Content-Type: application/json` and this body:
@@ -134,7 +150,7 @@ If the request fails or the URL does not return a 2xx code, certcheck prints the
 ## Exit codes
 
 - `0`: every certificate is `OK`.
-- `1`: at least one certificate is `WARN`, `EXPIRED`, `NOT_YET_VALID`, `INVALID`, or `ERROR`.
+- `1`: at least one certificate is `WARN`, `EXPIRED`, `NOT_YET_VALID`, `WEAK`, `INVALID`, or `ERROR`.
 - `2`: usage or output error.
 
 ## Notes

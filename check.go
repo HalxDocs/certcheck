@@ -20,6 +20,7 @@ const (
 	statusWarn    = "WARN"
 	statusExpired = "EXPIRED"
 	statusNotYet  = "NOT_YET_VALID"
+	statusWeak    = "WEAK"
 	statusInvalid = "INVALID"
 	statusError   = "ERROR"
 )
@@ -54,6 +55,7 @@ type result struct {
 	Status    string     `json:"status"`
 	ErrorKind string     `json:"error_kind,omitempty"`
 	Error     string     `json:"error,omitempty"`
+	Weak      []string   `json:"weak,omitempty"`
 	Chain     []certInfo `json:"chain,omitempty"`
 }
 
@@ -127,6 +129,7 @@ func (c *checker) check(host, port, addr string) result {
 		}
 	}
 	r.DaysLeft = &worst
+	r.Weak = weakFindings(certs)
 
 	switch {
 	case worst <= 0:
@@ -134,6 +137,9 @@ func (c *checker) check(host, port, addr string) result {
 		return r
 	case notYetValid:
 		r.Status = statusNotYet
+		return r
+	case len(r.Weak) > 0:
+		r.Status = statusWeak
 		return r
 	case worst <= c.warnDays:
 		r.Status = statusWarn

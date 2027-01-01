@@ -22,7 +22,7 @@ type webhookPayload struct {
 func needsAlert(results []result) bool {
 	for _, r := range results {
 		switch r.Status {
-		case statusWarn, statusExpired, statusNotYet, statusInvalid:
+		case statusWarn, statusExpired, statusNotYet, statusWeak, statusInvalid:
 			return true
 		}
 	}
@@ -35,7 +35,7 @@ func alertText(results []result) string {
 	var lines []string
 	for _, r := range results {
 		switch r.Status {
-		case statusWarn, statusExpired, statusNotYet, statusInvalid:
+		case statusWarn, statusExpired, statusNotYet, statusWeak, statusInvalid:
 		default:
 			continue
 		}
