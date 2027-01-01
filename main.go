@@ -1,18 +1,17 @@
 // certcheck checks when TLS certificates expire.
 //
-// It connects to each host, reads the certificate expiry date, and reports
-// how many days are left. Exit code is 1 if any certificate is expired, is
-// below the -days limit, or could not be checked.
+// It connects to each host, reads the certificate chain, and reports how many
+// days are left on the certificate that expires first. Exit code is 1 if any
+// certificate is expired, is below the -days limit, is not valid, or could not
+// be checked.
 package main
 
 import (
 	"bufio"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
-	"math"
 	"net"
 	"os"
 	"strconv"
@@ -24,15 +23,6 @@ import (
 
 const version = "1.0.0"
 
-type result struct {
-	Host     string `json:"host"`
-	Port     string `json:"port,omitempty"`
-	DaysLeft *int   `json:"days_left,omitempty"`
-	NotAfter string `json:"not_after,omitempty"`
-	Status   string `json:"status"`
-	Error    string `json:"error,omitempty"`
-}
-
 type job struct {
 	index            int
 	host, port, addr string
@@ -43,6 +33,7 @@ func main() {
 	warnDays := flag.Int("days", 30, "warn when a certificate has this many days left or fewer")
 	timeout := flag.Duration("timeout", 10*time.Second, "dial timeout per host")
 	workers := flag.Int("workers", 8, "number of hosts to check at the same time")
+	verify := flag.Bool("verify", false, "also check that the certificate is trusted and matches the host")
 	asJSON := flag.Bool("json", false, "print results as JSON")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Usage = usage
@@ -62,7 +53,8 @@ func main() {
 		os.Exit(2)
 	}
 
-	results := checkAll(targets, *defaultPort, *timeout, *workers, *warnDays)
+	c := newChecker(*timeout, *warnDays, *verify)
+	results := checkAll(targets, c, *defaultPort, *workers)
 
 	if *asJSON {
 		enc := json.NewEncoder(os.Stdout)
@@ -76,7 +68,7 @@ func main() {
 	}
 
 	for _, r := range results {
-		if r.Status != "OK" {
+		if r.Status != statusOK {
 			os.Exit(1)
 		}
 	}
@@ -91,6 +83,7 @@ Usage:
 Examples:
   certcheck example.com
   certcheck -days 14 example.com:8443 github.com
+  certcheck -verify example.com
   printf 'example.com\ngithub.com\n' | certcheck -json
   certcheck -days 0 expired.example
 
@@ -116,8 +109,11 @@ func readStdin() []string {
 	return targets
 }
 
-func checkAll(targets []string, defaultPort string, timeout time.Duration, workers, warnDays int) []result {
+func checkAll(targets []string, c *checker, defaultPort string, workers int) []result {
 	results := make([]result, len(targets))
+	if len(targets) == 0 {
+		return results
+	}
 	if workers < 1 {
 		workers = 1
 	}
@@ -132,7 +128,7 @@ func checkAll(targets []string, defaultPort string, timeout time.Duration, worke
 		go func() {
 			defer wg.Done()
 			for j := range jobs {
-				results[j.index] = checkHost(j.host, j.port, j.addr, timeout, warnDays)
+				results[j.index] = c.check(j.host, j.port, j.addr)
 			}
 		}()
 	}
@@ -140,7 +136,12 @@ func checkAll(targets []string, defaultPort string, timeout time.Duration, worke
 	for i, raw := range targets {
 		host, port, addr, err := normalize(raw, defaultPort)
 		if err != nil {
-			results[i] = result{Host: raw, Status: "ERROR", Error: err.Error()}
+			results[i] = result{
+				Host:      raw,
+				Status:    statusError,
+				ErrorKind: string(kindInput),
+				Error:     err.Error(),
+			}
 			continue
 		}
 		jobs <- job{index: i, host: host, port: port, addr: addr}
@@ -148,48 +149,6 @@ func checkAll(targets []string, defaultPort string, timeout time.Duration, worke
 	close(jobs)
 	wg.Wait()
 	return results
-}
-
-func checkHost(host, port, addr string, timeout time.Duration, warnDays int) result {
-	r := result{Host: host, Port: port}
-
-	// Only the expiry date is checked, not trust or hostname. Therefore we
-	// accept any certificate and read its NotAfter field.
-	//nolint:gosec
-	cfg := &tls.Config{ServerName: host, InsecureSkipVerify: true}
-	dialer := &net.Dialer{Timeout: timeout}
-	conn, err := tls.DialWithDialer(dialer, "tcp", addr, cfg)
-	if err != nil {
-		r.Status = "ERROR"
-		r.Error = err.Error()
-		return r
-	}
-	defer conn.Close()
-
-	certs := conn.ConnectionState().PeerCertificates
-	if len(certs) == 0 {
-		r.Status = "ERROR"
-		r.Error = "server sent no certificate"
-		return r
-	}
-	notAfter := certs[0].NotAfter
-	days := daysLeft(notAfter, time.Now())
-	r.DaysLeft = &days
-	r.NotAfter = notAfter.UTC().Format(time.RFC3339)
-
-	switch {
-	case days <= 0:
-		r.Status = "EXPIRED"
-	case days <= warnDays:
-		r.Status = "WARN"
-	default:
-		r.Status = "OK"
-	}
-	return r
-}
-
-func daysLeft(notAfter, now time.Time) int {
-	return int(math.Floor(notAfter.Sub(now).Hours() / 24))
 }
 
 // normalize turns user input like "https://example.com/path", "example.com:8443"
