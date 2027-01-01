@@ -1,5 +1,9 @@
 # certcheck
 
+[![CI](https://github.com/HalxDocs/certcheck/actions/workflows/ci.yml/badge.svg)](https://github.com/HalxDocs/certcheck/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/HalxDocs/certcheck)](https://github.com/HalxDocs/certcheck/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A small command-line tool that checks when TLS certificates expire.
 
 It is one Go binary with no dependencies. Use it by hand, in cron, or in CI to know before a certificate runs out.
@@ -180,6 +184,21 @@ If the request fails or the URL does not return a 2xx code, certcheck prints the
 
 Without `-verify`, certcheck checks only expiry dates. It does not check whether the certificate is trusted or matches the hostname.
 Use `-verify` when the result must mean "this host is safe to talk to".
+
+## Contributing
+
+Feedback, bug reports and pull requests are welcome.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to report a bug, set up Go, and send a change.
+
+The project has no third-party dependencies. Tests must not need the internet.
+
+For a quick local check:
+
+```sh
+go build -o certcheck .
+go vet ./...
+go test ./...
+```
 
 ## License
 
